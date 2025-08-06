@@ -1,0 +1,272 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Analyser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'chat-bg': '#0f172a',
+                        'sidebar-bg': '#1e293b',
+                        'user-msg': '#475569',
+                        'ai-msg': '#334155',
+                        'accent': '#10b981',
+                        'accent-hover': '#059669'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .typing-animation::after {
+            content: '';
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #10b981;
+            animation: typing 1.4s infinite;
+            margin-left: 4px;
+        }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 2px;
+        }
+        .message-bubble {
+            animation: fadeInUp 0.3s ease-out;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        @media (max-width: 768px) {
+            .sidebar-hidden {
+                transform: translateX(-100%);
+            }
+        }
+    </style>
+</head>
+<body class="bg-chat-bg text-white h-screen overflow-hidden">
+    <div class="flex h-full relative">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden hidden"></div>
+        
+        <!-- Sidebar -->
+        <div id="sidebar" class="w-80 bg-sidebar-bg border-r border-slate-600 flex flex-col sidebar-transition z-50 md:relative absolute h-full">
+            <!-- Header -->
+            <div class="p-4 border-b border-slate-600 bg-gradient-to-r from-accent to-emerald-600">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-xl font-bold flex items-center text-white">
+                        <i class="fas fa-brain mr-2"></i>
+                        Research Analyser
+                    </h1>
+                    <button id="newChatBtn" class="p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg transition-all duration-200">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="p-4 border-b border-slate-600">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2 text-gray-300">Upload Document</label>
+                    <div class="flex items-center gap-2">
+                        <input type="file" id="fileInput" accept=".pdf,.txt,.doc,.docx" class="hidden">
+                        <button id="uploadBtn" class="flex-1 p-3 bg-accent hover:bg-accent-hover rounded-lg transition-all duration-200 text-center font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fas fa-upload mr-2"></i>
+                            <span id="uploadBtnText">Choose File</span>
+                        </button>
+                    </div>
+                    <div id="uploadStatus" class="mt-2 text-sm"></div>
+                    <div id="uploadProgress" class="hidden mt-2">
+                        <div class="w-full bg-gray-700 rounded-full h-2">
+                            <div id="progressBar" class="bg-accent h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Documents List -->
+            <div class="p-4 border-b border-slate-600 flex-1 overflow-hidden">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-medium text-gray-300">Your Documents</h3>
+                    <button id="refreshDocsBtn" class="p-1 text-gray-400 hover:text-white transition-colors">
+                        <i class="fas fa-sync-alt text-xs"></i>
+                    </button>
+                </div>
+                <div id="documentsList" class="space-y-2 overflow-y-auto scrollbar-thin h-full">
+                    <div class="text-center text-gray-400 py-8">
+                        <i class="fas fa-file-alt text-3xl mb-2 opacity-50"></i>
+                        <p class="text-sm">No documents uploaded yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat History Section -->
+            <div class="p-4">
+                <h3 class="text-sm font-medium mb-3 text-gray-300">Quick Actions</h3>
+                <div class="space-y-2">
+                    <button id="viewAllChatsBtn" class="w-full p-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors text-sm">
+                        <i class="fas fa-history mr-2"></i>
+                        View Chat History
+                    </button>
+                    <button id="clearAllBtn" class="w-full p-2 bg-red-600 hover:bg-red-700 rounded-lg transition-colors text-sm">
+                        <i class="fas fa-trash mr-2"></i>
+                        Clear All Chats
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Sidebar Toggle -->
+        <button id="toggleSidebar" class="md:hidden fixed top-4 left-4 z-50 p-3 bg-accent hover:bg-accent-hover rounded-lg shadow-lg transition-all duration-200">
+            <i class="fas fa-bars"></i>
+        </button>
+
+        <!-- Main Chat Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Chat Header -->
+            <div class="p-4 border-b border-slate-600 bg-gradient-to-r from-slate-800 to-slate-700">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0 flex-1">
+                        <h2 id="chatTitle" class="text-lg font-semibold truncate">Select a document to start chatting</h2>
+                        <div class="flex items-center gap-4 mt-1">
+                            <p id="currentDocId" class="text-sm text-gray-400 font-mono"></p>
+                            <div id="connectionStatus" class="flex items-center gap-1">
+                                <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                                <span class="text-xs text-gray-400">Connected</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="clearChatBtn" class="p-2 bg-red-600 hover:bg-red-700 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fas fa-trash"></i>
+                        </button>
+                        <button id="exportChatBtn" class="p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fas fa-download"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages Container -->
+            <div id="messagesContainer" class="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-4">
+                <div class="text-center text-gray-400 mt-20">
+                    <div class="bg-gradient-to-br from-accent to-emerald-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-brain text-2xl text-white"></i>
+                    </div>
+                    <h3 class="text-xl mb-2 font-semibold">Welcome to Research Analyser</h3>
+                    <p class="text-sm text-gray-500 max-w-md mx-auto">Upload a document to begin your intelligent research conversation. Ask questions, get insights, and explore your content with AI assistance.</p>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 border-t border-slate-600 bg-gradient-to-r from-slate-800 to-slate-700">
+                <div class="flex items-end gap-3 max-w-4xl mx-auto">
+                    <div class="flex-1 relative">
+                        <textarea 
+                            id="messageInput" 
+                            placeholder="Select a document first..."
+                            class="w-full p-4 pr-12 bg-slate-700 border border-slate-600 rounded-xl resize-none focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all duration-200 placeholder-gray-400"
+                            rows="1"
+                            maxlength="2000"
+                            disabled
+                        ></textarea>
+                        <button id="sendBtn" class="absolute right-2 bottom-2 p-2 bg-accent hover:bg-accent-hover rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg" disabled>
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                        <div class="absolute bottom-1 left-3 text-xs text-gray-500">
+                            <span id="charCount">0</span>/2000
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between mt-2 text-xs text-gray-400 max-w-4xl mx-auto">
+                    <p>Press Enter to send, Shift+Enter for new line</p>
+                    <div id="typingIndicator" class="hidden flex items-center gap-1">
+                        <div class="w-1 h-1 bg-accent rounded-full animate-bounce"></div>
+                        <div class="w-1 h-1 bg-accent rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                        <div class="w-1 h-1 bg-accent rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                        <span class="ml-1">AI is thinking...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Modal -->
+    <div id="loadingModal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50">
+        <div class="bg-slate-800 p-8 rounded-xl border border-slate-600 max-w-sm mx-4">
+            <div class="flex flex-col items-center">
+                <div class="relative mb-4">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
+                    <div class="absolute inset-0 rounded-full border-2 border-slate-600"></div>
+                </div>
+                <span id="loadingText" class="text-lg font-medium">Processing...</span>
+                <div id="loadingSubtext" class="text-sm text-gray-400 mt-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat History Modal -->
+    <div id="chatHistoryModal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 rounded-xl border border-slate-600 max-w-4xl w-full max-h-[80vh] flex flex-col">
+            <div class="p-6 border-b border-slate-600 flex items-center justify-between">
+                <h3 class="text-xl font-semibold">Chat History</h3>
+                <button id="closeChatHistoryBtn" class="p-2 hover:bg-slate-700 rounded-lg transition-colors">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="chatHistoryContent" class="flex-1 overflow-y-auto p-6">
+                <!-- Chat history content will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Toast -->
+    <div id="successToast" class="fixed top-4 right-4 bg-accent text-white p-4 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300 z-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-check-circle"></i>
+            <span id="successMessage">Success!</span>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="errorToast" class="fixed top-4 right-4 bg-red-600 text-white p-4 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300 z-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-exclamation-circle"></i>
+            <span id="errorMessage">Error occurred!</span>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
